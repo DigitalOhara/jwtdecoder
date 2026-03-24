@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>JWT Decoder</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Syne:wght@400;700;800&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0a0c10;
+    --surface: #111318;
+    --border: #1e2230;
+    --accent: #00ffe0;
+    --accent2: #ff4c6e;
+    --accent3: #c084fc;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --header-color: #ff4c6e;
+    --payload-color: #c084fc;
+    --sig-color: #00ffe0;
+    --radius: 10px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    padding: 40px 24px;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse at 20% 20%, rgba(0,255,224,0.04) 0%, transparent 60%),
+                radial-gradient(ellipse at 80% 80%, rgba(192,132,252,0.04) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 940px;
+    margin: 0 auto;
+    position: relative;
+    z-index: 1;
+  }
+
+  header {
+    margin-bottom: 36px;
+  }
+
+  .badge {
+    display: inline-block;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    border: 1px solid rgba(0,255,224,0.3);
+    padding: 4px 10px;
+    border-radius: 4px;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+
+  h1 {
+    font-size: 2.4rem;
+    font-weight: 800;
+    letter-spacing: -1px;
+    line-height: 1.1;
+    background: linear-gradient(90deg, #fff 30%, var(--accent) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 0.9rem;
+    margin-top: 8px;
+    font-weight: 400;
+  }
+
+  .input-area {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 24px;
+    transition: border-color 0.2s;
+  }
+
+  .input-area:focus-within {
+    border-color: rgba(0,255,224,0.4);
+  }
+
+  .input-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    display: block;
+  }
+
+  textarea {
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    resize: none;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.7;
+    min-height: 110px;
+  }
+
+  textarea::placeholder { color: #2d3748; }
+
+  .token-display {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    line-height: 1.8;
+    word-break: break-all;
+    margin-bottom: 20px;
+    padding: 16px 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    min-height: 60px;
+  }
+
+  .part-header { color: var(--header-color); }
+  .part-dot { color: var(--muted); }
+  .part-payload { color: var(--payload-color); }
+  .part-signature { color: var(--sig-color); }
+
+  .btn-row {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+  }
+
+  button {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 10px 22px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #0a0c10;
+  }
+  .btn-primary:hover { background: #00d4bc; transform: translateY(-1px); }
+
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .btn-ghost:hover { border-color: var(--muted); color: var(--text); }
+
+  .results {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  @media (max-width: 640px) {
+    .results { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .card-body {
+    padding: 16px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    line-height: 1.8;
+    max-height: 340px;
+    overflow-y: auto;
+  }
+
+  .card-body::-webkit-scrollbar { width: 4px; }
+  .card-body::-webkit-scrollbar-track { background: transparent; }
+  .card-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .key { color: var(--muted); }
+  .val-str { color: #86efac; }
+  .val-num { color: #fbbf24; }
+  .val-bool { color: #f472b6; }
+  .val-arr { color: #93c5fd; }
+
+  .claims-card {
+    grid-column: 1 / -1;
+  }
+
+  .claim-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+  }
+
+  .claim-table th {
+    text-align: left;
+    padding: 8px 12px;
+    color: var(--muted);
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .claim-table td {
+    padding: 8px 12px;
+    border-bottom: 1px solid rgba(30,34,48,0.6);
+    vertical-align: top;
+    word-break: break-all;
+  }
+
+  .claim-table tr:last-child td { border-bottom: none; }
+  .claim-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .tag-pii { background: rgba(255,76,110,0.15); color: var(--accent2); border: 1px solid rgba(255,76,110,0.3); }
+  .tag-time { background: rgba(251,191,36,0.1); color: #fbbf24; border: 1px solid rgba(251,191,36,0.2); }
+  .tag-auth { background: rgba(0,255,224,0.08); color: var(--accent); border: 1px solid rgba(0,255,224,0.2); }
+
+  .expiry-bar {
+    grid-column: 1 / -1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .expiry-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    white-space: nowrap;
+  }
+
+  .expiry-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+  }
+
+  .expired { color: var(--accent2); }
+  .valid { color: var(--accent); }
+
+  .empty-state {
+    text-align: center;
+    color: var(--muted);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    padding: 40px 0;
+    display: none;
+  }
+
+  .error-msg {
+    background: rgba(255,76,110,0.08);
+    border: 1px solid rgba(255,76,110,0.25);
+    color: var(--accent2);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    margin-bottom: 16px;
+    display: none;
+  }
+
+  #output { display: none; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="badge">🔍 Security Tool</div>
+    <h1>JWT Decoder</h1>
+    <p class="subtitle">Decode and inspect JSON Web Tokens — headers, claims, PII flags, and expiry.</p>
+  </header>
+
+  <div class="input-area">
+    <span class="input-label">Paste JWT Token</span>
+    <textarea id="jwtInput" placeholder="eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signature"></textarea>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn-primary" onclick="decode()">Decode Token</button>
+    <button class="btn-ghost" onclick="clearAll()">Clear</button>
+  </div>
+
+  <div class="error-msg" id="errorMsg"></div>
+
+  <div id="output">
+    <div class="token-display" id="tokenDisplay"></div>
+
+    <div class="results" id="results">
+      <!-- Header Card -->
+      <div class="card">
+        <div class="card-header">
+          <div class="dot" style="background:var(--header-color)"></div>
+          <span style="color:var(--header-color)">Header</span>
+        </div>
+        <div class="card-body" id="headerBody"></div>
+      </div>
+
+      <!-- Payload Card -->
+      <div class="card">
+        <div class="card-header">
+          <div class="dot" style="background:var(--payload-color)"></div>
+          <span style="color:var(--payload-color)">Payload</span>
+        </div>
+        <div class="card-body" id="payloadBody"></div>
+      </div>
+
+      <!-- Expiry Bar -->
+      <div class="expiry-bar" id="expiryBar" style="display:none">
+        <span class="expiry-label">Token Status</span>
+        <span class="expiry-value" id="expiryStatus"></span>
+        <span class="expiry-label" style="margin-left:auto">Issued At</span>
+        <span class="expiry-value" id="issuedAt"></span>
+        <span class="expiry-label">Expires At</span>
+        <span class="expiry-value" id="expiresAt"></span>
+      </div>
+
+      <!-- Claims Table -->
+      <div class="card claims-card">
+        <div class="card-header">
+          <div class="dot" style="background:var(--accent)"></div>
+          <span style="color:var(--accent)">Claim Analysis</span>
+        </div>
+        <div class="card-body" style="max-height:none; padding:0">
+          <table class="claim-table" id="claimTable">
+            <thead>
+              <tr>
+                <th>Claim</th>
+                <th>Value</th>
+                <th>Type</th>
+              </tr>
+            </thead>
+            <tbody id="claimBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const PII_CLAIMS = ['email','name','given_name','family_name','preferred_username','unique_name','upn','ipaddr','phone_number','address','login_hint'];
+const TIME_CLAIMS = ['exp','iat','nbf','auth_time'];
+const AUTH_CLAIMS = ['amr','acr','acrs','scp','roles','groups','wids','appid','aud','iss'];
+
+function b64decode(str) {
+  str = str.replace(/-/g, '+').replace(/_/g, '/');
+  while (str.length % 4) str += '=';
+  return atob(str);
+}
+
+function renderJson(obj, color) {
+  let html = '';
+  for (const [k, v] of Object.entries(obj)) {
+    let valHtml = '';
+    if (typeof v === 'string') {
+      const display = v.length > 60 ? v.substring(0,60) + '…' : v;
+      valHtml = `<span class="val-str">"${escHtml(display)}"</span>`;
+    } else if (typeof v === 'number') {
+      valHtml = `<span class="val-num">${v}</span>`;
+    } else if (typeof v === 'boolean') {
+      valHtml = `<span class="val-bool">${v}</span>`;
+    } else if (Array.isArray(v)) {
+      valHtml = `<span class="val-arr">[${v.map(i => `"${escHtml(String(i))}"`).join(', ')}]</span>`;
+    } else {
+      valHtml = `<span>${escHtml(JSON.stringify(v))}</span>`;
+    }
+    html += `<div><span class="key">"${escHtml(k)}"</span>: ${valHtml}</div>`;
+  }
+  return html;
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function getTag(key) {
+  const k = key.toLowerCase();
+  if (PII_CLAIMS.includes(k)) return `<span class="tag tag-pii">PII</span>`;
+  if (TIME_CLAIMS.includes(k)) return `<span class="tag tag-time">Time</span>`;
+  if (AUTH_CLAIMS.includes(k)) return `<span class="tag tag-auth">Auth</span>`;
+  return '';
+}
+
+function formatTime(unix) {
+  return new Date(unix * 1000).toUTCString();
+}
+
+function decode() {
+  const raw = document.getElementById('jwtInput').value.trim();
+  const err = document.getElementById('errorMsg');
+  const out = document.getElementById('output');
+  err.style.display = 'none';
+  out.style.display = 'none';
+
+  if (!raw) { showError('Please paste a JWT token.'); return; }
+
+  const parts = raw.split('.');
+  if (parts.length !== 3) { showError('Invalid JWT format — expected 3 parts separated by dots.'); return; }
+
+  let header, payload;
+  try { header = JSON.parse(b64decode(parts[0])); } catch(e) { showError('Failed to decode header: ' + e.message); return; }
+  try { payload = JSON.parse(b64decode(parts[1])); } catch(e) { showError('Failed to decode payload: ' + e.message); return; }
+
+  // Token display
+  document.getElementById('tokenDisplay').innerHTML =
+    `<span class="part-header">${escHtml(parts[0])}</span><span class="part-dot">.</span><span class="part-payload">${escHtml(parts[1])}</span><span class="part-dot">.</span><span class="part-signature">${escHtml(parts[2])}</span>`;
+
+  // Header body
+  document.getElementById('headerBody').innerHTML = renderJson(header);
+
+  // Payload body
+  document.getElementById('payloadBody').innerHTML = renderJson(payload);
+
+  // Expiry
+  const expiryBar = document.getElementById('expiryBar');
+  if (payload.exp) {
+    const now = Math.floor(Date.now()/1000);
+    const expired = now > payload.exp;
+    const statusEl = document.getElementById('expiryStatus');
+    statusEl.textContent = expired ? '✗ EXPIRED' : '✓ VALID';
+    statusEl.className = 'expiry-value ' + (expired ? 'expired' : 'valid');
+    document.getElementById('issuedAt').textContent = payload.iat ? formatTime(payload.iat) : 'N/A';
+    document.getElementById('expiresAt').textContent = formatTime(payload.exp);
+    expiryBar.style.display = 'flex';
+  } else {
+    expiryBar.style.display = 'none';
+  }
+
+  // Claims table
+  const tbody = document.getElementById('claimBody');
+  tbody.innerHTML = '';
+  for (const [k, v] of Object.entries(payload)) {
+    let display = '';
+    if (TIME_CLAIMS.includes(k) && typeof v === 'number') {
+      display = `${v} <span style="color:var(--muted);font-size:10px">(${formatTime(v)})</span>`;
+    } else if (Array.isArray(v)) {
+      display = escHtml(v.join(', '));
+    } else {
+      display = escHtml(String(v));
+    }
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td style="color:var(--muted)">${escHtml(k)}</td><td>${display}</td><td>${getTag(k)}</td>`;
+    tbody.appendChild(tr);
+  }
+
+  out.style.display = 'block';
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorMsg');
+  el.textContent = '⚠ ' + msg;
+  el.style.display = 'block';
+}
+
+function clearAll() {
+  document.getElementById('jwtInput').value = '';
+  document.getElementById('output').style.display = 'none';
+  document.getElementById('errorMsg').style.display = 'none';
+}
+
+// Auto-decode if there's content on load
+document.getElementById('jwtInput').addEventListener('keydown', e => {
+  if (e.ctrlKey && e.key === 'Enter') decode();
+});
+</script>
+</body>
+</html>
